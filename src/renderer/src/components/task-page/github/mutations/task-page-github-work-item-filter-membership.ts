@@ -8,6 +8,10 @@ function includesLogin(users: readonly GitHubAssignableUser[] | undefined, login
   return (users ?? []).some((user) => user.login.toLowerCase() === target)
 }
 
+function excludesLogin(users: readonly GitHubAssignableUser[] | undefined, login: string): boolean {
+  return users !== undefined && !includesLogin(users, login)
+}
+
 function resolveMeLogin(viewerLogin: string | null): string | null {
   const trimmed = viewerLogin?.trim()
   return trimmed ? trimmed.toLowerCase() : null
@@ -47,10 +51,10 @@ export function shouldSoftHideTaskPageGitHubWorkItem(args: {
   if (query.assignee) {
     const assignee = query.assignee.trim()
     if (assignee.toLowerCase() === '@me') {
-      if (!skipMeQualifiers && viewer && !includesLogin(item.assignees, viewer)) {
+      if (!skipMeQualifiers && viewer && excludesLogin(item.assignees, viewer)) {
         return true
       }
-    } else if (!includesLogin(item.assignees, assignee.replace(/^@/, ''))) {
+    } else if (excludesLogin(item.assignees, assignee.replace(/^@/, ''))) {
       return true
     }
   }
@@ -58,10 +62,10 @@ export function shouldSoftHideTaskPageGitHubWorkItem(args: {
   if (query.reviewRequested) {
     const requested = query.reviewRequested.trim()
     if (requested.toLowerCase() === '@me') {
-      if (!skipMeQualifiers && viewer && !includesLogin(item.reviewRequests, viewer)) {
+      if (!skipMeQualifiers && viewer && excludesLogin(item.reviewRequests, viewer)) {
         return true
       }
-    } else if (!includesLogin(item.reviewRequests, requested.replace(/^@/, ''))) {
+    } else if (excludesLogin(item.reviewRequests, requested.replace(/^@/, ''))) {
       return true
     }
   }
