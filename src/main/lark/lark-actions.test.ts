@@ -271,6 +271,11 @@ describe('Feishu / Lark local actions', () => {
     expect(normalizeLarkEmoji('👍')).toBe('THUMBSUP')
     expect(normalizeLarkEmoji(':white_check_mark:')).toBe('DONE')
     expect(normalizeLarkEmoji('OnIt')).toBe('OnIt')
+    expect(normalizeLarkEmoji('👎')).toBe('ThumbsDown')
+    expect(normalizeLarkEmoji('🔥')).toBe('Fire')
+    expect(normalizeLarkEmoji('💯')).toBe('Hundred')
+    expect(normalizeLarkEmoji('🚀')).toBeNull()
+    expect(normalizeLarkEmoji('⭐')).toBeNull()
 
     await larkChatActions.act(
       { verb: 'react', ref: `lark:${APP_ID}:${CHAT_ID}::om_own`, args: { emoji: '👍' } },
