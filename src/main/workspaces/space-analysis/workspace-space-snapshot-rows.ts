@@ -66,14 +66,25 @@ export function parseWorkspaceSpaceSnapshot(parsed: unknown): WorkspaceSpaceAnal
 export function stripTopLevelItems(analysis: WorkspaceSpaceAnalysis): WorkspaceSpaceAnalysis {
   return {
     ...analysis,
-    worktrees: analysis.worktrees.map((row) => ({
-      ...row,
-      topLevelItems: [],
-      omittedTopLevelItemCount: row.omittedTopLevelItemCount + row.topLevelItems.length,
-      omittedTopLevelSizeBytes:
-        row.omittedTopLevelSizeBytes +
-        row.topLevelItems.reduce((sum, item) => sum + item.sizeBytes, 0)
-    }))
+    worktrees: analysis.worktrees.map((row) => {
+      // Why: past scans also stored a synthetic Other row for the omitted counters.
+      const visibleItems = row.topLevelItems.filter(
+        (item) =>
+          !(
+            item.kind === 'other' &&
+            item.path === '' &&
+            item.name === 'Other' &&
+            row.omittedTopLevelItemCount > 0
+          )
+      )
+      return {
+        ...row,
+        topLevelItems: [],
+        omittedTopLevelItemCount: row.omittedTopLevelItemCount + visibleItems.length,
+        omittedTopLevelSizeBytes:
+          row.omittedTopLevelSizeBytes + visibleItems.reduce((sum, item) => sum + item.sizeBytes, 0)
+      }
+    })
   }
 }
 

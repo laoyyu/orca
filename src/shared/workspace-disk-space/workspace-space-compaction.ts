@@ -23,16 +23,10 @@ export function compactWorkspaceSpaceItems(items: WorkspaceSpaceItem[]): {
   for (let index = visible.length; index < sorted.length; index += 1) {
     omittedSizeBytes += sorted[index].sizeBytes
   }
-  const other: WorkspaceSpaceItem = {
-    name: 'Other',
-    path: '',
-    kind: 'other',
-    sizeBytes: omittedSizeBytes
-  }
 
   return {
-    topLevelItems: [...visible, other],
+    topLevelItems: visible,
     omittedTopLevelItemCount: sorted.length - visible.length,
-    omittedTopLevelSizeBytes: other.sizeBytes
+    omittedTopLevelSizeBytes: omittedSizeBytes
   }
 }
