@@ -20,7 +20,10 @@ import { getOptionalStringFlag } from '../arguments/flags'
 import { resolveHostFlagTarget } from '../hosts/execution-host-flag'
 import { RuntimeClient } from '../runtime/client'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { normalizeWorktreeSelectorForCaller } from '../workspace-selection/workspace-selector'
+import {
+  normalizeWorktreeSelectorForCaller,
+  resolveCurrentWorktreeSelector
+} from '../workspace-selection/workspace-selector'
 import {
   matchRepos,
   matchWorktrees,
@@ -43,7 +46,10 @@ async function tryResolveWorktreeShow(
   hostFilter: ExecutionHostId | null
 ): Promise<RuntimeWorktreeRecord | null> {
   try {
-    const normalized = await normalizeWorktreeSelectorForCaller(selector, cwd, client)
+    const normalized =
+      selector === 'current' || selector === 'active'
+        ? await resolveCurrentWorktreeSelector(cwd, client, 'current')
+        : await normalizeWorktreeSelectorForCaller(selector, cwd, client)
     const shown = await client.call<{ worktree: RuntimeWorktreeRecord }>('worktree.show', {
       worktree: normalized,
       matchFolderWorkspaces: true
