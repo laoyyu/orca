@@ -249,7 +249,16 @@ export async function pasteTextIntoTextControl(
         })
       }
 
-      const nextIndex = getUtf8ChunkEndIndex(text, textIndex, chunkMaxBytes)
+      let nextIndex = getUtf8ChunkEndIndex(text, textIndex, chunkMaxBytes)
+      if (
+        nextIndex > textIndex + 1 &&
+        nextIndex < text.length &&
+        text.charCodeAt(nextIndex - 1) === 0x0d &&
+        text.charCodeAt(nextIndex) === 0x0a
+      ) {
+        // Keep CRLF in one DOM insertion so textarea line-ending normalization cannot add a blank line.
+        nextIndex -= 1
+      }
       const chunk = text.slice(textIndex, nextIndex)
       const caret = target.selectionStart ?? target.value.length
       target.setRangeText(chunk, caret, caret, 'end')
