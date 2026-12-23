@@ -137,6 +137,19 @@ function getSelectionRange(target: HTMLInputElement | HTMLTextAreaElement): {
   }
 }
 
+function clampTextControlPasteToMaxLength(
+  target: HTMLInputElement | HTMLTextAreaElement,
+  text: string
+): string {
+  const maxLength = target.maxLength
+  if (!Number.isInteger(maxLength) || maxLength < 0) {
+    return text
+  }
+  const { start, end } = getSelectionRange(target)
+  const remaining = maxLength - (target.value.length - (end - start))
+  return remaining <= 0 ? '' : text.length > remaining ? text.slice(0, remaining) : text
+}
+
 function defaultNow(): number {
   return globalThis.performance?.now?.() ?? Date.now()
 }
@@ -196,12 +209,24 @@ export async function pasteTextIntoTextControl(
     target.focus()
 
     if (byteLength <= directMaxBytes) {
+      const insertion = clampTextControlPasteToMaxLength(target, text)
+      if (!insertion) {
+        return createTextControlPastedResult({
+          byteLength,
+          chunksWritten: 0,
+          hasControlSequences: pastePayloadMeasurement.hasControlSequences,
+          lineCount: pastePayloadMeasurement.lineCount,
+          mode: 'direct',
+          source,
+          durationMs: getDurationMs()
+        })
+      }
       if (isEmailInput) {
         // Email inputs lack setRangeText support, but Chromium can edit their native selection.
         const { ownerDocument } = target
         if (
           ownerDocument.activeElement !== target ||
-          !ownerDocument.execCommand('insertText', false, text)
+          !ownerDocument.execCommand('insertText', false, insertion)
         ) {
           return createTextControlRejectedResult(
             'target-unavailable',
@@ -212,8 +237,8 @@ export async function pasteTextIntoTextControl(
         }
       } else {
         const { start, end } = getSelectionRange(target)
-        target.setRangeText(text, start, end, 'end')
-        dispatchTextControlInputEvent(target, text, inputType)
+        target.setRangeText(insertion, start, end, 'end')
+        dispatchTextControlInputEvent(target, insertion, inputType)
       }
       return createTextControlPastedResult({
         byteLength,
@@ -226,6 +251,18 @@ export async function pasteTextIntoTextControl(
       })
     }
 
+    const insertion = clampTextControlPasteToMaxLength(target, text)
+    if (!insertion) {
+      return createTextControlPastedResult({
+        byteLength,
+        chunksWritten: 0,
+        hasControlSequences: pastePayloadMeasurement.hasControlSequences,
+        lineCount: pastePayloadMeasurement.lineCount,
+        mode: 'chunked',
+        source,
+        durationMs: getDurationMs()
+      })
+    }
     const { start, end } = getSelectionRange(target)
     if (start !== end) {
       target.setRangeText('', start, end, 'end')
@@ -234,7 +271,7 @@ export async function pasteTextIntoTextControl(
     let chunksWritten = 0
     let textIndex = 0
     // Preserve literal text; chunking only yields between DOM mutations for responsiveness.
-    while (textIndex < text.length) {
+    while (textIndex < insertion.length) {
       if (!isTextControlPasteTargetAvailable(target, continuePaste)) {
         if (chunksWritten > 0 && target.isConnected) {
           dispatchTextControlInputEvent(target, null, inputType)
@@ -249,14 +286,14 @@ export async function pasteTextIntoTextControl(
         })
       }
 
-      const nextIndex = getUtf8ChunkEndIndex(text, textIndex, chunkMaxBytes)
-      const chunk = text.slice(textIndex, nextIndex)
+      const nextIndex = getUtf8ChunkEndIndex(insertion, textIndex, chunkMaxBytes)
+      const chunk = insertion.slice(textIndex, nextIndex)
       const caret = target.selectionStart ?? target.value.length
       target.setRangeText(chunk, caret, caret, 'end')
       textIndex = nextIndex
       chunksWritten += 1
 
-      if (textIndex < text.length) {
+      if (textIndex < insertion.length) {
         await (options.yieldToEventLoop ?? yieldToEventLoop)()
       }
     }
