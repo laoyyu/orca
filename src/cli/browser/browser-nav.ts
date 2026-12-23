@@ -92,7 +92,9 @@ export const BROWSER_NAV_HANDLERS: Record<string, CommandHandler> = {
     const expression = getRequiredStringFlag(flags, 'expression')
     const target = await getBrowserCommandTarget(flags, cwd, client)
     const result = await client.call<BrowserEvalResult>('browser.eval', { expression, ...target })
-    printResult(result, json, (v) => v.result)
+    printResult(result, json, (v) =>
+      typeof v.result === 'string' ? v.result : JSON.stringify(v.result)
+    )
   },
   scroll: async ({ flags, client, cwd, json }) => {
     const direction = getRequiredStringFlag(flags, 'direction')
