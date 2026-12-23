@@ -1,3 +1,4 @@
+import { homedir } from 'node:os'
 import path from 'node:path'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -20,8 +21,19 @@ export function normalizePathKey(rawPath: string): string {
   return process.platform === 'win32' ? normalized.toLowerCase() : normalized
 }
 
+function resolveLocalPath(raw: string, cwd: string): string {
+  if (raw === '~') {
+    return homedir()
+  }
+  if (raw.startsWith('~/') || (process.platform === 'win32' && raw.startsWith('~\\'))) {
+    return path.resolve(homedir(), raw.slice(2))
+  }
+  return path.resolve(cwd, raw)
+}
+
 export function maybeResolveLocalPath(raw: string, cwd: string): string | null {
   if (
+    raw === '~' ||
     raw === '.' ||
     raw === '..' ||
     raw.startsWith('./') ||
@@ -31,7 +43,7 @@ export function maybeResolveLocalPath(raw: string, cwd: string): string | null {
     raw.includes('/') ||
     raw.includes('\\')
   ) {
-    return normalizePathKey(path.resolve(cwd, raw))
+    return normalizePathKey(resolveLocalPath(raw, cwd))
   }
   return null
 }
@@ -85,7 +97,7 @@ export function matchRepos(
     return candidates.filter((repo) => repo.id === stripped)
   }
   if (selector.startsWith('path:')) {
-    const targetPath = normalizePathKey(path.resolve(cwd, stripped))
+    const targetPath = normalizePathKey(resolveLocalPath(stripped, cwd))
     return candidates.filter((repo) => normalizePathKey(repo.path) === targetPath)
   }
   const byId = candidates.filter((repo) => repo.id === stripped)
@@ -127,7 +139,7 @@ export function matchWorktrees(
     return candidates.filter((wt) => wt.id === id || wt.instanceId === id)
   }
   if (selector.startsWith('path:')) {
-    const targetPath = normalizePathKey(path.resolve(cwd, selector.slice('path:'.length)))
+    const targetPath = normalizePathKey(resolveLocalPath(selector.slice('path:'.length), cwd))
     return candidates.filter((wt) => normalizePathKey(wt.path) === targetPath)
   }
   const byId = candidates.filter((wt) => wt.id === selector || wt.instanceId === selector)
